@@ -61,25 +61,25 @@
 
 ## 3. Агент у CI
 
-*Лабораторна: крок 3 · ДЗ: етап 1 · Критерій 1 «Агент у CI».*
-
 | Поле | Значення |
 | --- | --- |
-| Режими `evals/agent/triage.py` | `review` / `triage` / `heal` — так / ні |
-| Хто писав агента | заготовка кіта / я / асистент + Generation Review Log |
-| Job `triage`: `needs: daily` і `if: failure() && github.event_name == 'pull_request'` | так / ні |
-| `permissions` job'а | `contents: read` · `pull-requests: write` |
-| Ім'я артефакту в `download-artifact` збігається з L13 (`eval-report`) | так / ні |
-| PR із `DEFECTS: D19` (посилання, закрито без мерджу) | <…> |
-| Коментар агента (посилання) | <…> |
-| Запасний хід (`triage.py review` локально, коментар вставлено руками) | так / ні |
-| Агент не реагує на власний коментар (`on: pull_request`, не `issue_comment`) | так / ні |
+| Режими `evals/agent/triage.py` | `review` / `triage` / `heal` — так |
+| Хто писав агента | заготовка кіта; дві правки середовища — асистент (Claude), переглянув я: прибрано `temperature` (Anthropic API на Haiku 5.5 відповідав `400 temperature is deprecated for this model`) і `max_tokens` 800 → 2000 (JSON пропозиції обривався); лише гілка Anthropic, коміт перед другим запуском PR |
+| Job `triage`: `needs: daily` і `if: failure() && github.event_name == 'pull_request'` | так |
+| `permissions` job'а | `contents: read` · `pull-requests: write` (YAML); у лозі job'а `triage`, крок «Set up job», «GITHUB_TOKEN Permissions»: `Contents: read`, `Metadata: read`, `PullRequests: write` — права на запис у репозиторій немає |
+| Ім'я артефакту в `download-artifact` збігається з L13 (`eval-report`) | так |
+| PR із `DEFECTS: D19` (посилання, закрито без мерджу) | [PR #1](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/pull/1), гілка `test/d19` — закрито без мерджу 2026-12-09 21:23 UTC |
+| Коментар агента (посилання) | [коментар `github-actions[bot]` 2026-12-09 21:19 UTC](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/pull/1#issuecomment-7566171912) — [run 48407132551](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/actions/runs/48407132551): `daily` failure, `triage` success |
+| Запасний хід (`triage.py review` локально, коментар вставлено руками) | ні — не знадобився; локальний `review` на B1 лише перевіряв правку середовища, у PR не вставлявся |
+| Агент не реагує на власний коментар (`on: pull_request`, не `issue_comment`) | так — у workflow немає `issue_comment`; після коментаря нових запусків на `test/d19` немає (2 запуски: 48402952654, 48407132551) |
 
-**Коментар агента** *(скопіюйте)*:
+Перший запуск ([48402952654](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/actions/runs/48402952654)): `triage` упав на `400 temperature is deprecated for this model` — коментаря не було.
+
+**Коментар агента** (скопійовано з PR #1):
 
 | Гіпотеза | Доказ (поле звіту / спан / виклик оракула) | Посилання на артефакт | Збігається з вашою міткою B1 |
 | --- | --- | --- | --- |
-| <…> | <…> | <…> | так / ні |
+| `real_defect` (action `fix_system`, confidence `low`) | «check_dispute_eligibility.result.eligible: true (DIS-006 detail: "eligible = True, expected False"); DIS-002-N answer: "is eligible for a dispute"» | [run 48407132551](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/actions/runs/48407132551) | так — гіпотеза; але запропонована ціль — `sets/l03 (DIS-006 expectation)`, «check_dispute_eligibility left unchanged» (`needs_human=True`, `blocked_by_boundary=True`): агент назвав дефект системи і водночас пропонує правити вимірник, бо вважає вивід інструмента «внутрішньо узгодженим» (63 дні у вікні 90); з оракулом `disputes.check` (вікно 60) не звірявся |
 
 ---
 

@@ -53,7 +53,7 @@
 
 | Перевірка | Посилання / результат |
 | --- | --- |
-| Коміт із `red_builds.jsonl` (раніше за перший коміт у `evals/healer/proposals/`) | <посилання на коміт> |
+| Коміт із `red_builds.jsonl` (раніше за перший коміт у `evals/healer/proposals/`) | [`4b29a20`](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/commit/4b29a20) — 2026-12-09, до кроку 4; `proposals/` на цей момент не існує |
 | Кількість білдів у наборі | 6 (лабораторна) |
 | Розподіл міток | `environment` 1 · `real_defect` 4 · `stale_case` 1 · `flaky` 0 |
 

@@ -103,8 +103,9 @@ def _ask(system: str, prompt: str) -> tuple[str, str]:
         headers = {"Content-Type": "application/json", "x-api-key": ant_key, "anthropic-version": "2023-06-01"}
         payload = json.dumps({
             "model": model,
-            "max_tokens": 800,
-            "temperature": 0,
+            # 800 обрізало JSON пропозиції heal на Haiku 5.5 через Anthropic API
+            "max_tokens": 2000,
+            # Haiku 5.5 через Anthropic API відхиляє temperature (400 "deprecated for this model")
             "system": system,
             "messages": [{"role": "user", "content": prompt}],
         }).encode("utf-8")

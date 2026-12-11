@@ -150,20 +150,20 @@
 
 ## 6. Правка через гейт
 
-*Лабораторна: крок 6 · ДЗ: етап 4 · Критерій 4 «Межа». Правку healer'а в коді агента застосовуєте руками.*
+Код стенду не лежить у цьому репозиторії: CI клонує його з `STAND_REPO`. Тому diff healer'а для B4 застосовано руками у форку стенду ([`oleksandrPrykhod/paypilot-stand-shared`](https://github.com/oleksandrPrykhod/paypilot-stand-shared/commit/10f22b8), коміт `10f22b8`, `app/agent/tools.py:73`), а PR у цьому репозиторії перемикає `STAND_REPO` на форк і вмикає `DEFECTS: "D22"` у `daily` — зелений `daily` доводить, що правка знешкоджує дефект. PR закрито без мерджу, щоб флаг D22 не потрапив у `main`.
 
 | Поле | Значення |
 | --- | --- |
-| Білд (мітка `real_defect`) | <…> |
-| Пропозиція healer'а (файл) | `evals/healer/proposals/<id>.md` |
-| PR із правкою (посилання) | <…> |
-| `eval-gate / daily` на PR | зелений / червоний |
+| Білд (мітка `real_defect`) | B4 — `LIM-003`, D22 |
+| Пропозиція healer'а (файл) | `evals/healer/proposals/B4.md` (diff: `"monthly_remaining_eur": result.daily_remaining_eur` → `result.monthly_limit_eur - result.monthly_spent_eur`; збігся з реальним рядком стенду) |
+| PR із правкою (посилання) | [PR #2](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/pull/2), гілка `fix/b4-d22` |
+| `eval-gate / daily` на PR | зелений — [run 48806007004](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/actions/runs/48806007004): артефакт `run-20261211T144722Z.json`, `profile clean+D22`, `set_hash 473130ffc685`, 36 / 36, `exit_code 0`; `LIM-003` pass, `check_limits.monthly_remaining_eur = 964666.0` (денний — 95086.0); `triage` пропущено |
 
-**Поля запису в описі PR** *(п'ять полів, як у L13)*:
+**Поля запису в описі PR:**
 
 | Кейс | Причина | Хто (тег моделі агента + людина) | До якої дати | Звіт білда |
 | --- | --- | --- | --- | --- |
-| <…> | <…> | `anthropic/claude-haiku-5.5` + <ім'я> | <YYYY-MM-DD> | <артефакт> |
+| `LIM-003` | D22: `check_limits` повертає денний залишок як місячний (95086.0 замість 964666.0) | `claude-haiku-5-5` (healer, `make heal`) + Олександр Приходченко | 2026-12-16 | `evals/healer/red_builds/B4/run-20261209T201023Z.json` |
 
 ---
 

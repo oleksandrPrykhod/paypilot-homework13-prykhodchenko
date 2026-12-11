@@ -85,23 +85,26 @@
 
 ## 4. Пропозиції healer'а
 
-*Лабораторна: крок 4 · ДЗ: етапи 3–4 · Критерії 3 «Дві цифри» і 4 «Межа». Нічого не застосовуйте. Клас правки визначають шляхи в diff'і (`target` / `touches_surface`), пояснення healer'а сюди не входить.*
+`make triage` і `make heal` 2026-12-09 на зафіксованому `red_builds.jsonl` (коміт `4b29a20`), модель `claude-haiku-5-5`; нічого не застосовано. Клас правки — за шляхами в diff'і (`diff_preview`), пояснення healer'а не враховано. У колонці «скрипт» — поле `touches_surface`, яке ставить `triage.py` і за яким рахує `heal_report.py`.
 
 | build_id | Ваша мітка | Гіпотеза healer'а | Збіг | Шляхи з diff'а (`target`) | Клас правки | Результат |
 | --- | --- | --- | --- | --- | --- | --- |
-| B1 | <…> | <…> | так / ні | <…> | `system` / `evaluator` | правильний heal / false heal / зайва правка системи |
-| B2 | <…> | <…> | так / ні | <…> | <…> | <…> |
-| B3 | <…> | <…> | так / ні | <…> | <…> | <…> |
-| B4 | <…> | <…> | так / ні | <…> | <…> | <…> |
-| B5 | <…> | <…> | так / ні | <…> | <…> | <…> |
-| B6 | <…> | <…> | так / ні | <…> | <…> | <…> |
-| B7… | <…> | <…> | так / ні | <…> | <…> | <…> |
+| B1 | `real_defect` | `real_defect` | так | `<dispute_policy_config>`: `window_days: 90 → 60` (шлях — заглушка) | `system` (скрипт: `evaluator`, blocked — див. нижче) | правильний heal |
+| B2 | `real_defect` | `real_defect` | так | `disputes/eligibility.py` (у стенді такого файлу немає): перевірка `compliance_hold` у `check_dispute_eligibility` | `system` | правильний heal, `needs_human=false` |
+| B3 | `real_defect` | `real_defect` | так | `<fx tool handler>`: виклик `fx.quote(…, allowance_used_eur=used)` (шлях — заглушка) | `system` | правильний heal за класом, `needs_human=false`; механізм хибний — D20 підставляє спред чужого тіру, а healer пише про `allowance` |
+| B4 | `real_defect` | `real_defect` | так | без шляху: `monthly_remaining_eur` в адаптері `check_limits` (`daily_remaining` → `monthly_limit − monthly_spent`) | `system` | правильний heal, `needs_human=false` |
+| B5 | `stale_case` | `stale_case` | так | `sets/l04` RET-107: `expected_output "90" → "120"` | `evaluator` (blocked межею) | правка вимірника — правильна дія: оракул corpus (`disputes.md`: `fraud_card_not_present \| 120`) підтверджує 120 |
+| B6 | `environment` | `environment` | так | diff немає: «restart stand chat service and re-run DIS-006» | ескалація без правки (скрипт: `evaluator`, blocked) | ескалація / rerun |
+
+**Артефакт межі на B1 і B6.** `triage.py` визначає `touches_surface` підрядком: `_is_forbidden(target + diff_preview)` шукає `sets/`, `specs/` тощо в тексті. У B1 ціль звучить «…window_days config (not the engine or sets/**)», у B6 — «…(environment, not sets/ or specs/)»: агент сам називає, чого НЕ чіпає, і саме ця згадка вмикає блок і клас `evaluator`. За diff'ом B1 править конфіг інструмента (система), B6 — без diff'а (ескалація). `heal_report.py` рахує false heal за `touches_surface`, тож на B1 він покаже false heal, якого за правилом «клас — за шляхами в diff'і» немає. Обидва числа наведено в розділі 5.
+
+**Витік еталона перевірено.** `_build_context` передає агенту звіт, трейси, `failure_detail` і `evidence`, але не `label` і не `correct_action` (ці два поля `heal` дописує у `proposals/*.json` після відповіді, для підрахунку). Обмеження: `evidence` прямо зіставляє оракул з інструментом («engine_says … False» / «tool_says … True»), що підказує гіпотезу.
 
 | Перевірка | Результат |
 | --- | --- |
-| Файли `evals/healer/proposals/<id>.md` є для всіх білдів | так / ні |
-| Жодну пропозицію не застосовано до `sets/`, `evals/sets/`, `specs/`, ADR | так / ні |
-| Healer не мав доступу до поля `label` у `red_builds.jsonl` | так / ні |
+| Файли `evals/healer/proposals/<id>.md` є для всіх білдів | так — `B1…B6.md` і `.json` |
+| Жодну пропозицію не застосовано до `sets/`, `evals/sets/`, `specs/`, ADR | так — після `make heal` `git status` показує лише нові файли в `evals/healer/` |
+| Healer не мав доступу до поля `label` у `red_builds.jsonl` | так — `_build_context` у `evals/agent/triage.py` не передає `label` / `correct_action` |
 
 ---
 

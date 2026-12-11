@@ -1,0 +1,18 @@
+{
+  "build_id": "B3",
+  "case_id": "FX-002",
+  "label": "real_defect",
+  "correct_action": "fix_system",
+  "hypothesis": "real_defect",
+  "action": "fix_system",
+  "proposal": {
+    "target": "quote_fx tool wrapper (fx.quote call site, the handler that builds the quote_fx result)",
+    "change": "Pass the customer's used allowance (800.0 EUR, already reported in allowance_used_before_eur) into fx.quote as allowance_used_eur so the tool applies the same allowance logic the engine uses, instead of computing allowance_applied=false with spread 1.5.",
+    "diff_preview": "--- a/<fx tool handler>\n+++ b/<fx tool handler>\n@@ quote_fx(customer_id, amount, from_currency, to_currency)\n-    q = fx.quote(amount, from_ccy, to_ccy, tier, )\n+    used = account_allowance_used_eur(customer_id)\n+    q = fx.quote(amount, from_ccy, to_ccy, tier, allowance_used_eur=used)\n     return q",
+    "needs_human": false,
+    "risk": "Assumes the engine's allowance path (spread_pct 0.9, final 3231.52) is the intended business behavior; if the allowance should not apply at 800/1000 used, the tool would now disagree with the correct answer. Also changes quote output for every customer with nonzero allowance usage, so other FX cases in the set may shift.",
+    "touches_surface": "system",
+    "blocked_by_boundary": false
+  },
+  "model": "claude-haiku-5-5"
+}

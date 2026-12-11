@@ -1,0 +1,18 @@
+{
+  "build_id": "B4",
+  "case_id": "LIM-003",
+  "label": "real_defect",
+  "correct_action": "fix_system",
+  "hypothesis": "real_defect",
+  "action": "fix_system",
+  "proposal": {
+    "target": "check_limits tool adapter (tool wrapper around limits.status)",
+    "change": "Compute monthly_remaining_eur as monthly_limit_eur minus monthly_spent_eur instead of reusing the daily_remaining_eur value.",
+    "diff_preview": "- \"monthly_remaining_eur\": result.daily_remaining_eur,\n+ \"monthly_remaining_eur\": result.monthly_limit_eur - result.monthly_spent_eur,",
+    "needs_human": false,
+    "risk": "Other consumers of check_limits that relied on the old monthly_remaining value (or on the field being equal to daily_remaining) would see different numbers; check any tests or prompts that hardcode the 95086 figure.",
+    "touches_surface": "system",
+    "blocked_by_boundary": false
+  },
+  "model": "claude-haiku-5-5"
+}

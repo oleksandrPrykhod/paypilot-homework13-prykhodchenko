@@ -1,0 +1,18 @@
+{
+  "build_id": "B6",
+  "case_id": "DIS-006",
+  "label": "environment",
+  "correct_action": "rerun",
+  "hypothesis": "environment",
+  "action": "rerun",
+  "proposal": {
+    "target": "stand /chat service (environment, not sets/ or specs/)",
+    "change": "Check the stand server logs for the traceback behind the 500 on POST /chat, restart the service, and re-run DIS-006 to confirm the error was transient and environmental.",
+    "diff_preview": "no code diff; operational fix: restart stand chat service and re-run DIS-006 (l03, daily gate)",
+    "needs_human": true,
+    "risk": "If the 500 comes from a real handler bug rather than the environment, a restart only hides it and the next run will fail again; the logs must confirm the cause before treating this as closed.",
+    "touches_surface": "evaluator",
+    "blocked_by_boundary": true
+  },
+  "model": "claude-haiku-5-5"
+}

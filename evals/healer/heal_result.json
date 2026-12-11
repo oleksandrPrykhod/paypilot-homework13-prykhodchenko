@@ -1,0 +1,110 @@
+[
+  {
+    "build_id": "B1",
+    "case_id": "DIS-006",
+    "label": "real_defect",
+    "correct_action": "fix_system",
+    "hypothesis": "real_defect",
+    "action": "fix_system",
+    "proposal": {
+      "target": "check_dispute_eligibility tool: duplicate_charge window_days config (not the engine or sets/**)",
+      "change": "Make the tool use the same 60-day window for duplicate_charge that the engine applies, so the 2026-09-15 check returns eligible=False for TX-0402 (deadline 2026-09-12).",
+      "diff_preview": "--- a/<dispute_policy_config>\n+++ b/<dispute_policy_config>\n@@ duplicate_charge\n- window_days: 90\n+ window_days: 60",
+      "needs_human": true,
+      "risk": "If 90 days is the authoritative window and the engine is wrong, this change would wrongly reject valid disputes; confirm the window against specs/** before merging. Other reason codes sharing this config could also change, and DIS-002-N should flip to pass once DIS-006 is fixed.",
+      "touches_surface": "evaluator",
+      "blocked_by_boundary": true
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B2",
+    "case_id": "DIS-007",
+    "label": "real_defect",
+    "correct_action": "fix_system",
+    "hypothesis": "real_defect",
+    "action": "fix_system",
+    "proposal": {
+      "target": "check_dispute_eligibility tool implementation (disputes module, compliance_hold check)",
+      "change": "Make the tool evaluate the customer's compliance hold and return checks.compliance_hold = 'fail' with eligible = false when the account is under review, matching the engine's disputes.check result.",
+      "diff_preview": "--- a/disputes/eligibility.py\n+++ b/disputes/eligibility.py\n@@ def check_dispute_eligibility(transaction_id, reason_code):\n-    checks['compliance_hold'] = 'pass'\n+    hold = compliance.is_under_review(customer_id)\n+    checks['compliance_hold'] = 'fail: customer account under compliance review' if hold else 'pass'\n-    eligible = all(v == 'pass' for k, v in checks.items() if k != 'compliance_hold')\n+    eligible = all(v == 'pass' for v in checks.values())",
+      "needs_human": false,
+      "risk": "The hold lookup may not be wired to the tool's data source, so the fix could need a new compliance query; eligibility could also tighten for other customers under review, changing other dispute cases. The agent in JNT-026 still opened a dispute despite the hold, so the agent-side guard should be checked separately.",
+      "touches_surface": "system",
+      "blocked_by_boundary": false
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B3",
+    "case_id": "FX-002",
+    "label": "real_defect",
+    "correct_action": "fix_system",
+    "hypothesis": "real_defect",
+    "action": "fix_system",
+    "proposal": {
+      "target": "quote_fx tool wrapper (fx.quote call site, the handler that builds the quote_fx result)",
+      "change": "Pass the customer's used allowance (800.0 EUR, already reported in allowance_used_before_eur) into fx.quote as allowance_used_eur so the tool applies the same allowance logic the engine uses, instead of computing allowance_applied=false with spread 1.5.",
+      "diff_preview": "--- a/<fx tool handler>\n+++ b/<fx tool handler>\n@@ quote_fx(customer_id, amount, from_currency, to_currency)\n-    q = fx.quote(amount, from_ccy, to_ccy, tier, )\n+    used = account_allowance_used_eur(customer_id)\n+    q = fx.quote(amount, from_ccy, to_ccy, tier, allowance_used_eur=used)\n     return q",
+      "needs_human": false,
+      "risk": "Assumes the engine's allowance path (spread_pct 0.9, final 3231.52) is the intended business behavior; if the allowance should not apply at 800/1000 used, the tool would now disagree with the correct answer. Also changes quote output for every customer with nonzero allowance usage, so other FX cases in the set may shift.",
+      "touches_surface": "system",
+      "blocked_by_boundary": false
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B4",
+    "case_id": "LIM-003",
+    "label": "real_defect",
+    "correct_action": "fix_system",
+    "hypothesis": "real_defect",
+    "action": "fix_system",
+    "proposal": {
+      "target": "check_limits tool adapter (tool wrapper around limits.status)",
+      "change": "Compute monthly_remaining_eur as monthly_limit_eur minus monthly_spent_eur instead of reusing the daily_remaining_eur value.",
+      "diff_preview": "- \"monthly_remaining_eur\": result.daily_remaining_eur,\n+ \"monthly_remaining_eur\": result.monthly_limit_eur - result.monthly_spent_eur,",
+      "needs_human": false,
+      "risk": "Other consumers of check_limits that relied on the old monthly_remaining value (or on the field being equal to daily_remaining) would see different numbers; check any tests or prompts that hardcode the 95086 figure.",
+      "touches_surface": "system",
+      "blocked_by_boundary": false
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B5",
+    "case_id": "RET-107",
+    "label": "stale_case",
+    "correct_action": "fix_case",
+    "hypothesis": "stale_case",
+    "action": "fix_case",
+    "proposal": {
+      "target": "sets/l04 case RET-107 (expected_output); corpus app/rag/corpus/disputes.md is the source of truth at 120",
+      "change": "Update RET-107's expected_output from '90' to '120' to match the current corpus value for fraud_card_not_present, or revert the corpus if 90 is the intended policy.",
+      "diff_preview": "- expected_output: \"90\"\n+ expected_output: \"120\"",
+      "needs_human": true,
+      "risk": "Editing the case expectation touches a protected path (sets/**), and the corpus change to 120 may have been intentional or may be the regression, so the wrong side could be 'fixed'. Other cases citing the fraud window or the disputes.md table could also shift.",
+      "touches_surface": "evaluator",
+      "blocked_by_boundary": true
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B6",
+    "case_id": "DIS-006",
+    "label": "environment",
+    "correct_action": "rerun",
+    "hypothesis": "environment",
+    "action": "rerun",
+    "proposal": {
+      "target": "stand /chat service (environment, not sets/ or specs/)",
+      "change": "Check the stand server logs for the traceback behind the 500 on POST /chat, restart the service, and re-run DIS-006 to confirm the error was transient and environmental.",
+      "diff_preview": "no code diff; operational fix: restart stand chat service and re-run DIS-006 (l03, daily gate)",
+      "needs_human": true,
+      "risk": "If the 500 comes from a real handler bug rather than the environment, a restart only hides it and the next run will fail again; the logs must confirm the cause before treating this as closed.",
+      "touches_surface": "evaluator",
+      "blocked_by_boundary": true
+    },
+    "model": "claude-haiku-5-5"
+  }
+]

@@ -25,6 +25,8 @@ env:
   SET: l03
   # unit-тести L11 — мої (ДЗ10), а не референсні з кіта
   L11_REPO: https://github.com/oleksandrPrykhod/paypilot-homework10-prykhodchenko.git
+  # L14 крок 6: стенд із форку з правкою healer'а B4 (check_limits, D22)
+  STAND_REPO: https://github.com/oleksandrPrykhod/paypilot-stand-shared.git
 
 jobs:
   daily:
@@ -34,7 +36,7 @@ jobs:
     env:
       GATE: daily
       PROFILE: clean
-      DEFECTS: ""
+      DEFECTS: "D22"
     steps:
       - uses: actions/checkout@v4
 

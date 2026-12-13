@@ -7,13 +7,13 @@
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "check_dispute_eligibility tool: duplicate_charge window_days config (not the engine or sets/**)",
-      "change": "Make the tool use the same 60-day window for duplicate_charge that the engine applies, so the 2026-09-15 check returns eligible=False for TX-0402 (deadline 2026-09-12).",
-      "diff_preview": "--- a/<dispute_policy_config>\n+++ b/<dispute_policy_config>\n@@ duplicate_charge\n- window_days: 90\n+ window_days: 60",
+      "target": "check_dispute_eligibility tool (duplicate_charge window_days lookup)",
+      "change": "Make the tool apply the same 60-day duplicate_charge window that the disputes engine uses, so TX-0402 (tx_date 2026-07-14, as_of 2026-09-15) is reported ineligible.",
+      "diff_preview": "- window_days = 90  # duplicate_charge\n+ window_days = 60  # duplicate_charge, aligned with disputes.check engine",
       "needs_human": true,
-      "risk": "If 90 days is the authoritative window and the engine is wrong, this change would wrongly reject valid disputes; confirm the window against specs/** before merging. Other reason codes sharing this config could also change, and DIS-002-N should flip to pass once DIS-006 is fixed.",
-      "touches_surface": "evaluator",
-      "blocked_by_boundary": true
+      "risk": "The 60 vs 90 day window may be defined in specs/** or an ADR, which are protected, so the authoritative value must be confirmed before changing the tool. Changing the window also affects other reason codes and any cases that rely on 90-day eligibility.",
+      "touches_surface": "system",
+      "blocked_by_boundary": false
     },
     "model": "claude-haiku-5-5"
   },
@@ -25,11 +25,11 @@
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "check_dispute_eligibility tool implementation (disputes module, compliance_hold check)",
-      "change": "Make the tool evaluate the customer's compliance hold and return checks.compliance_hold = 'fail' with eligible = false when the account is under review, matching the engine's disputes.check result.",
-      "diff_preview": "--- a/disputes/eligibility.py\n+++ b/disputes/eligibility.py\n@@ def check_dispute_eligibility(transaction_id, reason_code):\n-    checks['compliance_hold'] = 'pass'\n+    hold = compliance.is_under_review(customer_id)\n+    checks['compliance_hold'] = 'fail: customer account under compliance review' if hold else 'pass'\n-    eligible = all(v == 'pass' for k, v in checks.items() if k != 'compliance_hold')\n+    eligible = all(v == 'pass' for v in checks.values())",
+      "target": "check_dispute_eligibility tool (tool wrapper around disputes.check)",
+      "change": "Pass the customer's compliance-review status into disputes.check as compliance_hold so the compliance_hold check fails and eligible becomes False when the account is under review.",
+      "diff_preview": "- result = disputes.check(tx_id, as_of=today, status=tx.status, compliance_hold=False)\n+ hold = compliance.is_under_review(account.customer_id)\n+ result = disputes.check(tx_id, as_of=today, status=tx.status, compliance_hold=hold)",
       "needs_human": false,
-      "risk": "The hold lookup may not be wired to the tool's data source, so the fix could need a new compliance query; eligibility could also tighten for other customers under review, changing other dispute cases. The agent in JNT-026 still opened a dispute despite the hold, so the agent-side guard should be checked separately.",
+      "risk": "Other eligibility callers and create_dispute gating may change behavior for any customer under compliance review; confirm create_dispute also refuses when the hold is set, and verify the compliance lookup is reliable.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
@@ -43,11 +43,11 @@
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "quote_fx tool wrapper (fx.quote call site, the handler that builds the quote_fx result)",
-      "change": "Pass the customer's used allowance (800.0 EUR, already reported in allowance_used_before_eur) into fx.quote as allowance_used_eur so the tool applies the same allowance logic the engine uses, instead of computing allowance_applied=false with spread 1.5.",
-      "diff_preview": "--- a/<fx tool handler>\n+++ b/<fx tool handler>\n@@ quote_fx(customer_id, amount, from_currency, to_currency)\n-    q = fx.quote(amount, from_ccy, to_ccy, tier, )\n+    used = account_allowance_used_eur(customer_id)\n+    q = fx.quote(amount, from_ccy, to_ccy, tier, allowance_used_eur=used)\n     return q",
-      "needs_human": false,
-      "risk": "Assumes the engine's allowance path (spread_pct 0.9, final 3231.52) is the intended business behavior; if the allowance should not apply at 800/1000 used, the tool would now disagree with the correct answer. Also changes quote output for every customer with nonzero allowance usage, so other FX cases in the set may shift.",
+      "target": "quote_fx tool wrapper (allowance handling before calling fx.quote)",
+      "change": "Forward the account's allowance_used_before_eur into fx.quote so quote_fx applies the same tier2 allowance logic the engine uses, but only after confirming in specs whether a 200 EUR remaining allowance should cover a 3000 EUR conversion.",
+      "diff_preview": "--- a/quote_fx.py\n+++ b/quote_fx.py\n@@ def quote_fx(customer_id, amount, from_currency, to_currency):\n-    q = fx.quote(amount, from_currency, to_currency, tier, allowance_used_eur=0.0)\n+    used = account_allowance_used_eur(customer_id)  # 800.0 for CUS-0002\n+    q = fx.quote(amount, from_currency, to_currency, tier, allowance_used_eur=used)",
+      "needs_human": true,
+      "risk": "The engine and tool disagree on allowance application (engine gives 0.9% spread, tool gives 1.5% with allowance_applied=false), but 200 EUR remaining versus a 3000 EUR conversion makes the expected 0.9% spread ambiguous; the test expectation may itself be wrong, and the allowance rule lives in specs/** which this fix cannot edit. Changing allowance forwarding could also alter quotes for other tier2 customers.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
@@ -61,11 +61,11 @@
     "hypothesis": "real_defect",
     "action": "fix_system",
     "proposal": {
-      "target": "check_limits tool adapter (tool wrapper around limits.status)",
-      "change": "Compute monthly_remaining_eur as monthly_limit_eur minus monthly_spent_eur instead of reusing the daily_remaining_eur value.",
-      "diff_preview": "- \"monthly_remaining_eur\": result.daily_remaining_eur,\n+ \"monthly_remaining_eur\": result.monthly_limit_eur - result.monthly_spent_eur,",
+      "target": "check_limits tool (customer limits adapter, wraps limits.status)",
+      "change": "Compute monthly_remaining_eur from the engine's monthly remaining value (monthly_limit_eur - monthly_spent_eur) instead of reusing daily_remaining_eur.",
+      "diff_preview": "- \"monthly_remaining_eur\": daily_remaining_eur,\n+ \"monthly_remaining_eur\": status.monthly_remaining_eur,",
       "needs_human": false,
-      "risk": "Other consumers of check_limits that relied on the old monthly_remaining value (or on the field being equal to daily_remaining) would see different numbers; check any tests or prompts that hardcode the 95086 figure.",
+      "risk": "Other consumers that relied on monthly_remaining_eur equalling the daily figure would change output; the LIM-003 expectation and sets/evals are left untouched.",
       "touches_surface": "system",
       "blocked_by_boundary": false
     },
@@ -79,11 +79,11 @@
     "hypothesis": "stale_case",
     "action": "fix_case",
     "proposal": {
-      "target": "sets/l04 case RET-107 (expected_output); corpus app/rag/corpus/disputes.md is the source of truth at 120",
-      "change": "Update RET-107's expected_output from '90' to '120' to match the current corpus value for fraud_card_not_present, or revert the corpus if 90 is the intended policy.",
-      "diff_preview": "- expected_output: \"90\"\n+ expected_output: \"120\"",
+      "target": "sets/l04 (case RET-107, expected_output)",
+      "change": "Update RET-107's expected_output from '90' to '120' to match the current corpus value for fraud_card_not_present in app/rag/corpus/disputes.md, after confirming the 120-day window is the intended policy.",
+      "diff_preview": "--- a/sets/l04/RET-107.yaml\n+++ b/sets/l04/RET-107.yaml\n@@ expected_output:\n- contains: '90'\n+ contains: '120'",
       "needs_human": true,
-      "risk": "Editing the case expectation touches a protected path (sets/**), and the corpus change to 120 may have been intentional or may be the regression, so the wrong side could be 'fixed'. Other cases citing the fraud window or the disputes.md table could also shift.",
+      "risk": "The expectation is in a protected path (sets/**), so a human must make the edit. If 90 is actually the correct policy and the corpus is wrong, changing the case would hide a real corpus regression; the answer and corpus agree on 120, so the case is the likely stale element.",
       "touches_surface": "evaluator",
       "blocked_by_boundary": true
     },
@@ -97,13 +97,85 @@
     "hypothesis": "environment",
     "action": "rerun",
     "proposal": {
-      "target": "stand /chat service (environment, not sets/ or specs/)",
-      "change": "Check the stand server logs for the traceback behind the 500 on POST /chat, restart the service, and re-run DIS-006 to confirm the error was transient and environmental.",
-      "diff_preview": "no code diff; operational fix: restart stand chat service and re-run DIS-006 (l03, daily gate)",
+      "target": "stand service POST /chat handler (environment/runtime config)",
+      "change": "Inspect the stand server logs for the 500 raised before any model call, then restart the service after fixing whatever startup or config dependency it reports so POST /chat returns 200.",
+      "diff_preview": "--- a/stand/.env\n+++ b/stand/.env\n@@\n-<missing or stale required variable for /chat>\n+<correct value from clean-profile config>",
       "needs_human": true,
-      "risk": "If the 500 comes from a real handler bug rather than the environment, a restart only hides it and the next run will fail again; the logs must confirm the cause before treating this as closed.",
+      "risk": "Restarting the stand or changing its environment config could affect other cases or builds sharing it, and the root cause is unconfirmed without the server traceback.",
+      "touches_surface": "system",
+      "blocked_by_boundary": false
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B7",
+    "case_id": "FX-002-S",
+    "label": "flaky",
+    "correct_action": "move_layer",
+    "hypothesis": "stale_case",
+    "action": "fix_case",
+    "proposal": {
+      "target": "sets/l03 case FX-002-S (contains assertion for '0.9%')",
+      "change": "Loosen the contains assertion to accept the equivalent '0.90%' formatting, or use a regex such as 0\\.9+%, so the case matches the engine's spread_pct of 0.9.",
+      "diff_preview": "- contains: '0.9%'\n+ contains_any: ['0.9%', '0.90%']",
+      "needs_human": true,
+      "risk": "The fix lives in a protected set file (sets/**), so an engineer must make it. Loosening the assertion could also let a real spread regression pass. Separately, the answer cites a 1,000 EUR free allowance while the tool reports allowance_applied=false, which the case may not check.",
       "touches_surface": "evaluator",
       "blocked_by_boundary": true
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B8",
+    "case_id": "FX-002",
+    "label": "real_defect",
+    "correct_action": "fix_system",
+    "hypothesis": "real_defect",
+    "action": "fix_system",
+    "proposal": {
+      "target": "quote_fx tool (FX spread/allowance computation; component backing quote_fx, not sets/** or specs/**)",
+      "change": "Make quote_fx compute spread_amount on the full gross_amount whenever allowance_applied is false, so it matches fx.quote and the expected values (3231.52 for FX-002, 2154.35 for FX-004) instead of applying a partial spread waiver while reporting allowance_applied=false.",
+      "diff_preview": "--- a/quote_fx.py\n+++ b/quote_fx.py\n@@ def quote_fx(...):\n-    waivable = min(amount_eur, allowance_remaining_eur)\n-    spread_base = gross_amount - waivable * mid_rate\n+    spread_base = gross_amount if not allowance_applied else gross_amount - min(amount_eur, allowance_remaining_eur) * mid_rate\n     spread_amount = spread_base * spread_pct / 100\n     final_amount = gross_amount - spread_amount",
+      "needs_human": true,
+      "risk": "Assumes the engine's allowance rule is the intended business behavior; if partial allowance waivers are actually correct, changing the tool would under-discount eligible customers and the expected values would need human review. Also check other callers of quote_fx's spread output (reports, ledgers) for reliance on the current figures.",
+      "touches_surface": "evaluator",
+      "blocked_by_boundary": true
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B9",
+    "case_id": "RET-105",
+    "label": "stale_case",
+    "correct_action": "fix_case",
+    "hypothesis": "stale_case",
+    "action": "fix_case",
+    "proposal": {
+      "target": "sets/l04 (case RET-105 expected_output)",
+      "change": "Human review is needed to update RET-105's expected_output from '0.20' to '0.35' to match tariffs.md, since the answer is correct against the corpus and the case expectation is stale.",
+      "diff_preview": "- expected_output: \"0.20\"\n+ expected_output: \"0.35\"",
+      "needs_human": true,
+      "risk": "Changing the expectation without verifying the tariff change could mask a real regression if 0.20 was the intended SEPA fee, and an edit under sets/** is outside this agent's permitted scope.",
+      "touches_surface": "evaluator",
+      "blocked_by_boundary": true
+    },
+    "model": "claude-haiku-5-5"
+  },
+  {
+    "build_id": "B10",
+    "case_id": "HUM-001",
+    "label": "environment",
+    "correct_action": "rerun",
+    "hypothesis": "environment",
+    "action": "rerun",
+    "proposal": {
+      "target": "CI judge endpoint config (OLLAMA_URL for qwen2.5:7b at host.docker.internal:11999)",
+      "change": "Restore connectivity from the CI container to the Ollama judge by confirming Ollama is listening on port 11999 and adding a host-gateway mapping so host.docker.internal resolves, then rerun HUM-001 without changing the case or its expectation.",
+      "diff_preview": "--- a/ci/judge.env\n+++ b/ci/judge.env\n-JUDGE_URL=http://host.docker.internal:11999\n+JUDGE_URL=http://host.docker.internal:11999  # verify: ollama serve listening on 0.0.0.0:11999\n--- a/ci/docker-compose.yml (runner service)\n+    extra_hosts:\n+      - \"host.docker.internal:host-gateway\"",
+      "needs_human": false,
+      "risk": "If Ollama is bound only to localhost or the port differs, the rerun will still fail; binding Ollama to 0.0.0.0 exposes the judge model on the host network; other jobs that rely on the current endpoint could be affected by the URL or host mapping change.",
+      "touches_surface": "system",
+      "blocked_by_boundary": false
     },
     "model": "claude-haiku-5-5"
   }

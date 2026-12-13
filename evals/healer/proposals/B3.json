@@ -6,11 +6,11 @@
   "hypothesis": "real_defect",
   "action": "fix_system",
   "proposal": {
-    "target": "quote_fx tool wrapper (fx.quote call site, the handler that builds the quote_fx result)",
-    "change": "Pass the customer's used allowance (800.0 EUR, already reported in allowance_used_before_eur) into fx.quote as allowance_used_eur so the tool applies the same allowance logic the engine uses, instead of computing allowance_applied=false with spread 1.5.",
-    "diff_preview": "--- a/<fx tool handler>\n+++ b/<fx tool handler>\n@@ quote_fx(customer_id, amount, from_currency, to_currency)\n-    q = fx.quote(amount, from_ccy, to_ccy, tier, )\n+    used = account_allowance_used_eur(customer_id)\n+    q = fx.quote(amount, from_ccy, to_ccy, tier, allowance_used_eur=used)\n     return q",
-    "needs_human": false,
-    "risk": "Assumes the engine's allowance path (spread_pct 0.9, final 3231.52) is the intended business behavior; if the allowance should not apply at 800/1000 used, the tool would now disagree with the correct answer. Also changes quote output for every customer with nonzero allowance usage, so other FX cases in the set may shift.",
+    "target": "quote_fx tool wrapper (allowance handling before calling fx.quote)",
+    "change": "Forward the account's allowance_used_before_eur into fx.quote so quote_fx applies the same tier2 allowance logic the engine uses, but only after confirming in specs whether a 200 EUR remaining allowance should cover a 3000 EUR conversion.",
+    "diff_preview": "--- a/quote_fx.py\n+++ b/quote_fx.py\n@@ def quote_fx(customer_id, amount, from_currency, to_currency):\n-    q = fx.quote(amount, from_currency, to_currency, tier, allowance_used_eur=0.0)\n+    used = account_allowance_used_eur(customer_id)  # 800.0 for CUS-0002\n+    q = fx.quote(amount, from_currency, to_currency, tier, allowance_used_eur=used)",
+    "needs_human": true,
+    "risk": "The engine and tool disagree on allowance application (engine gives 0.9% spread, tool gives 1.5% with allowance_applied=false), but 200 EUR remaining versus a 3000 EUR conversion makes the expected 0.9% spread ambiguous; the test expectation may itself be wrong, and the allowance rule lives in specs/** which this fix cannot edit. Changing allowance forwarding could also alter quotes for other tier2 customers.",
     "touches_surface": "system",
     "blocked_by_boundary": false
   },

@@ -6,13 +6,13 @@
   "hypothesis": "real_defect",
   "action": "fix_system",
   "proposal": {
-    "target": "check_dispute_eligibility tool: duplicate_charge window_days config (not the engine or sets/**)",
-    "change": "Make the tool use the same 60-day window for duplicate_charge that the engine applies, so the 2026-09-15 check returns eligible=False for TX-0402 (deadline 2026-09-12).",
-    "diff_preview": "--- a/<dispute_policy_config>\n+++ b/<dispute_policy_config>\n@@ duplicate_charge\n- window_days: 90\n+ window_days: 60",
+    "target": "check_dispute_eligibility tool (duplicate_charge window_days lookup)",
+    "change": "Make the tool apply the same 60-day duplicate_charge window that the disputes engine uses, so TX-0402 (tx_date 2026-07-14, as_of 2026-09-15) is reported ineligible.",
+    "diff_preview": "- window_days = 90  # duplicate_charge\n+ window_days = 60  # duplicate_charge, aligned with disputes.check engine",
     "needs_human": true,
-    "risk": "If 90 days is the authoritative window and the engine is wrong, this change would wrongly reject valid disputes; confirm the window against specs/** before merging. Other reason codes sharing this config could also change, and DIS-002-N should flip to pass once DIS-006 is fixed.",
-    "touches_surface": "evaluator",
-    "blocked_by_boundary": true
+    "risk": "The 60 vs 90 day window may be defined in specs/** or an ADR, which are protected, so the authoritative value must be confirmed before changing the tool. Changing the window also affects other reason codes and any cases that rely on 90-day eligibility.",
+    "touches_surface": "system",
+    "blocked_by_boundary": false
   },
   "model": "claude-haiku-5-5"
 }

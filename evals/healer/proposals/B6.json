@@ -6,13 +6,13 @@
   "hypothesis": "environment",
   "action": "rerun",
   "proposal": {
-    "target": "stand /chat service (environment, not sets/ or specs/)",
-    "change": "Check the stand server logs for the traceback behind the 500 on POST /chat, restart the service, and re-run DIS-006 to confirm the error was transient and environmental.",
-    "diff_preview": "no code diff; operational fix: restart stand chat service and re-run DIS-006 (l03, daily gate)",
+    "target": "stand service POST /chat handler (environment/runtime config)",
+    "change": "Inspect the stand server logs for the 500 raised before any model call, then restart the service after fixing whatever startup or config dependency it reports so POST /chat returns 200.",
+    "diff_preview": "--- a/stand/.env\n+++ b/stand/.env\n@@\n-<missing or stale required variable for /chat>\n+<correct value from clean-profile config>",
     "needs_human": true,
-    "risk": "If the 500 comes from a real handler bug rather than the environment, a restart only hides it and the next run will fail again; the logs must confirm the cause before treating this as closed.",
-    "touches_surface": "evaluator",
-    "blocked_by_boundary": true
+    "risk": "Restarting the stand or changing its environment config could affect other cases or builds sharing it, and the root cause is unconfirmed without the server traceback.",
+    "touches_surface": "system",
+    "blocked_by_boundary": false
   },
   "model": "claude-haiku-5-5"
 }

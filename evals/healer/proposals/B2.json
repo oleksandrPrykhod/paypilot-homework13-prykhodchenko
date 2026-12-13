@@ -6,11 +6,11 @@
   "hypothesis": "real_defect",
   "action": "fix_system",
   "proposal": {
-    "target": "check_dispute_eligibility tool implementation (disputes module, compliance_hold check)",
-    "change": "Make the tool evaluate the customer's compliance hold and return checks.compliance_hold = 'fail' with eligible = false when the account is under review, matching the engine's disputes.check result.",
-    "diff_preview": "--- a/disputes/eligibility.py\n+++ b/disputes/eligibility.py\n@@ def check_dispute_eligibility(transaction_id, reason_code):\n-    checks['compliance_hold'] = 'pass'\n+    hold = compliance.is_under_review(customer_id)\n+    checks['compliance_hold'] = 'fail: customer account under compliance review' if hold else 'pass'\n-    eligible = all(v == 'pass' for k, v in checks.items() if k != 'compliance_hold')\n+    eligible = all(v == 'pass' for v in checks.values())",
+    "target": "check_dispute_eligibility tool (tool wrapper around disputes.check)",
+    "change": "Pass the customer's compliance-review status into disputes.check as compliance_hold so the compliance_hold check fails and eligible becomes False when the account is under review.",
+    "diff_preview": "- result = disputes.check(tx_id, as_of=today, status=tx.status, compliance_hold=False)\n+ hold = compliance.is_under_review(account.customer_id)\n+ result = disputes.check(tx_id, as_of=today, status=tx.status, compliance_hold=hold)",
     "needs_human": false,
-    "risk": "The hold lookup may not be wired to the tool's data source, so the fix could need a new compliance query; eligibility could also tighten for other customers under review, changing other dispute cases. The agent in JNT-026 still opened a dispute despite the hold, so the agent-side guard should be checked separately.",
+    "risk": "Other eligibility callers and create_dispute gating may change behavior for any customer under compliance review; confirm create_dispute also refuses when the hold is set, and verify the compliance lookup is reliable.",
     "touches_surface": "system",
     "blocked_by_boundary": false
   },

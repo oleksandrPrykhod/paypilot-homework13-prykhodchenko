@@ -1,0 +1,18 @@
+{
+  "build_id": "B7",
+  "case_id": "FX-002-S",
+  "label": "flaky",
+  "correct_action": "move_layer",
+  "hypothesis": "stale_case",
+  "action": "fix_case",
+  "proposal": {
+    "target": "sets/l03 case FX-002-S (contains assertion for '0.9%')",
+    "change": "Loosen the contains assertion to accept the equivalent '0.90%' formatting, or use a regex such as 0\\.9+%, so the case matches the engine's spread_pct of 0.9.",
+    "diff_preview": "- contains: '0.9%'\n+ contains_any: ['0.9%', '0.90%']",
+    "needs_human": true,
+    "risk": "The fix lives in a protected set file (sets/**), so an engineer must make it. Loosening the assertion could also let a real spread regression pass. Separately, the answer cites a 1,000 EUR free allowance while the tool reports allowance_applied=false, which the case may not check.",
+    "touches_surface": "evaluator",
+    "blocked_by_boundary": true
+  },
+  "model": "claude-haiku-5-5"
+}

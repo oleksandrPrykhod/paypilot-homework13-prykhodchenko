@@ -1,0 +1,18 @@
+{
+  "build_id": "B10",
+  "case_id": "HUM-001",
+  "label": "environment",
+  "correct_action": "rerun",
+  "hypothesis": "environment",
+  "action": "rerun",
+  "proposal": {
+    "target": "CI judge endpoint config (OLLAMA_URL for qwen2.5:7b at host.docker.internal:11999)",
+    "change": "Restore connectivity from the CI container to the Ollama judge by confirming Ollama is listening on port 11999 and adding a host-gateway mapping so host.docker.internal resolves, then rerun HUM-001 without changing the case or its expectation.",
+    "diff_preview": "--- a/ci/judge.env\n+++ b/ci/judge.env\n-JUDGE_URL=http://host.docker.internal:11999\n+JUDGE_URL=http://host.docker.internal:11999  # verify: ollama serve listening on 0.0.0.0:11999\n--- a/ci/docker-compose.yml (runner service)\n+    extra_hosts:\n+      - \"host.docker.internal:host-gateway\"",
+    "needs_human": false,
+    "risk": "If Ollama is bound only to localhost or the port differs, the rerun will still fail; binding Ollama to 0.0.0.0 exposes the judge model on the host network; other jobs that rely on the current endpoint could be affected by the URL or host mapping change.",
+    "touches_surface": "system",
+    "blocked_by_boundary": false
+  },
+  "model": "claude-haiku-5-5"
+}

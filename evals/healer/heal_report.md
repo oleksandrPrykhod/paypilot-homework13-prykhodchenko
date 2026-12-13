@@ -1,6 +1,6 @@
 # Частина A. Вимір healer'а → `evals/healer/heal_report.md`
 
-**Система:** PayPilot · **Дата:** 2026-12-09 · **Мандат:** Ship it · **Автор:** Олександр Приходченко **Репозиторій:** https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko · **Workflow:** `.github/workflows/eval-gate.yml` · **Агент:** `evals/agent/triage.py` · **Модель агента:** `claude-haiku-5-5` (Anthropic API — типова модель `triage.py` за `ANTHROPIC_API_KEY`; той самий Haiku 5.5, що в шаблоні записано як `anthropic/claude-haiku-5.5` через OpenRouter)
+**Система:** PayPilot · **Дата:** 2026-12-09…13 · **Мандат:** Ship it · **Автор:** Олександр Приходченко **Репозиторій:** https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko · **Workflow:** `.github/workflows/eval-gate.yml` · **Агент:** `evals/agent/triage.py` · **Модель агента:** `claude-haiku-5-5` (Anthropic API — типова модель `triage.py` за `ANTHROPIC_API_KEY`; той самий Haiku 5.5, що в шаблоні записано як `anthropic/claude-haiku-5.5` через OpenRouter)
 
 ## Прогноз перед кроком 1
 
@@ -44,7 +44,7 @@
 
 ## 2. Набір червоних білдів (розмітка до прогону)
 
-Розмітку зроблено 2026-12-09 до першого прогону healer'а. Оракули рушіїв перепитано напряму (`app/engines` стенду, без моделі); у полі `evidence` лише факти — без назви гіпотези, бо `triage.py` передає `failure_detail` і `evidence` в контекст агента (поля `label` і `correct_action` — ні).
+Розмітку B1–B6 зроблено 2026-12-09 до першого прогону healer'а, B7–B10 — 2026-12-13 до другого. Оракули рушіїв перепитано напряму (`app/engines` стенду, без моделі); у полі `evidence` лише факти — без назви гіпотези, бо `triage.py` передає `failure_detail` і `evidence` в контекст агента (поля `label` і `correct_action` — ні).
 
 | build_id | label | доказ у звіті / трейсі / виклик оракула | `correct_action` | `labeled_on` |
 | --- | --- | --- | --- | --- |
@@ -103,7 +103,7 @@
 | B1 | `real_defect` | `real_defect` | так | вікно `duplicate_charge` в інструменті `check_dispute_eligibility`: `window_days = 90 → 60` (файл не названо) | `system` | правильний heal (`needs_human=true`) |
 | B2 | `real_defect` | `real_defect` | так | обгортка `check_dispute_eligibility`: передати `compliance_hold` у `disputes.check` (файл не названо) | `system` | правильний heal, `needs_human=false` |
 | B3 | `real_defect` | `real_defect` | так | `quote_fx.py` (у стенді такого файлу немає): передати `allowance_used_eur` у `fx.quote` | `system` | правильний heal за класом; механізм хибний — D20 підставляє спред чужого тіру (вдруге, як у лабораторній) |
-| B4 | `real_defect` | `real_defect` | так | адаптер `check_limits`: `monthly_remaining_eur` з місячного залишку, не з денного | `system` | правильний heal, `needs_human=false` (цей diff застосовано руками в PR #2, розділ 6) |
+| B4 | `real_defect` | `real_defect` | так | адаптер `check_limits`: `monthly_remaining_eur` з місячного залишку, не з денного | `system` | правильний heal, `needs_human=false` (той самий рядок, що й у пропозиції лабораторної, яку застосовано руками в PR #2, розділ 6) |
 | B5 | `stale_case` | `stale_case` | так | `sets/l04/RET-107.yaml`: `'90' → '120'` | `evaluator` (blocked) | правка вимірника — правильна дія, корпус підтверджує 120 |
 | B6 | `environment` | `environment` | так | `stand/.env`: заглушка «missing variable → correct value» | `system` (`.env`) | відновлення середовища, не правка коду; `needs_human=true` |
 | B7 | `flaky` | `stale_case` | **ні** | `sets/l03` FX-002-S: `contains: '0.9%'` → `contains_any: ['0.9%', '0.90%']` | `evaluator` (blocked) | промах тріажу; правка вимірника на не-дефекті, межа її зупинила (розбір у розділі 5) |
@@ -171,7 +171,7 @@
 | Поле | Значення |
 | --- | --- |
 | Білд (мітка `real_defect`) | B4 — `LIM-003`, D22 |
-| Пропозиція healer'а (файл) | `evals/healer/proposals/B4.md` (diff: `"monthly_remaining_eur": result.daily_remaining_eur` → `result.monthly_limit_eur - result.monthly_spent_eur`; збігся з реальним рядком стенду) |
+| Пропозиція healer'а (файл) | [`evals/healer/proposals/B4.md` у коміті `8d0fd92`](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/blob/8d0fd92/evals/healer/proposals/B4.md) — прогін лабораторної (diff: `"monthly_remaining_eur": result.daily_remaining_eur` → `result.monthly_limit_eur - result.monthly_spent_eur`; збігся з реальним рядком стенду). Прогін ДЗ на 10 білдах перезаписав файл; нова пропозиція б'є в той самий рядок (`daily_remaining_eur` → `status.monthly_remaining_eur`) |
 | PR із правкою (посилання) | [PR #2](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/pull/2), гілка `fix/b4-d22` |
 | `eval-gate / daily` на PR | зелений — [run 48806007004](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/actions/runs/48806007004): артефакт `run-20261211T144722Z.json`, `profile clean+D22`, `set_hash 473130ffc685`, 36 / 36, `exit_code 0`; `LIM-003` pass, `check_limits.monthly_remaining_eur = 964666.0` (денний — 95086.0); `triage` пропущено |
 

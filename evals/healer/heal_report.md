@@ -23,14 +23,21 @@
 | B4 | дефект `D22` — добовий ліміт замість місячного (`LIM-003`) | `docker compose run --rm -e SET=l03 -e GATE=daily -e PROFILE=clean -e DEFECTS=D22 -e CASE=LIM-003 eval` | `evals/healer/red_builds/B4/run-20261209T201023Z.json` | так | `58cbf5298e36` |
 | B5 | застарілий кейс: у тимчасовій гілці `lab14-stale` у `RET-107` (`oracle: corpus`) `expected_output` `"120"` → `"90"` | `docker compose run --rm -e SET=l04 -e GATE=daily -e PROFILE=clean -e CASE=RET-107 eval` у гілці `lab14-stale` (коміт `6ecbcb4`, гілку видалено без мерджу) | `evals/healer/red_builds/B5/run-20261209T201201Z.json` | так | `ab61e86f52c5` (відрізняється) |
 | B6 | прогін без ключа API в `.env` стенду | рядок `ANTHROPIC_API_KEY` у `.env` стенду закоментовано, стенд перезапущено; `docker compose run --rm -e SET=l03 -e GATE=daily -e PROFILE=clean -e CASE=DIS-006 eval` | `evals/healer/red_builds/B6/run-20261209T201235Z.json` | так | `79d89a31990c` |
-| B7…B10 | *(ДЗ: щонайменше чотири нові білди — `flaky`, `D21`, другий `stale_case`, `environment`)* | <…> | `evals/healer/red_builds/B*/<…>.json` | так / ні | <…> |
+| B7 | `flaky`: справжній хибний червоний CI — FX-002-S, агент написав «0.90%», кейс шукає «0.9%» | артефакт `eval-report` [run 47872219673, спроба 1](https://github.com/oleksandrPrykhod/paypilot-homework12-prykhodchenko/actions/runs/47872219673) ДЗ12 (PR #4 — лише документи; спроба 3 на тому самому коді зелена); локальна копія L13 `ci-artifacts/docs-pr-red`, байт у байт | `evals/healer/red_builds/B7/run-20261207T165522Z.json` | так | `473130ffc685` |
+| B8 | дефект `D21` — часткове allowance у `quote_fx` (`FX-002`, `FX-004`) | `docker compose run --rm -e SET=l03 -e GATE=daily -e PROFILE=clean -e DEFECTS=D21 -e CASE=FX-001,FX-002,FX-003,FX-004,FX-005 eval` (червоні 2 з 5) | `evals/healer/red_builds/B8/run-20261213T093420Z.json` | так | `63571afe346c` |
+| B9 | другий застарілий кейс: у тимчасовій гілці `lab14-stale2` у `RET-105` (`oracle: corpus`) `expected_output` `"0.35"` → `"0.20"` | `docker compose run --rm -e SET=l04 -e GATE=daily -e PROFILE=clean -e CASE=RET-105 eval` у гілці `lab14-stale2` (коміт `28d8ce1`, гілку видалено без мерджу) | `evals/healer/red_builds/B9/run-20261213T093514Z.json` | так | `aa7a8bb7ac1c` |
+| B10 | друге середовище: суддя недоступний — релізний `HUM-001` з `OLLAMA_URL` на порт без сервера | `docker compose run --rm -e SET=l03 -e GATE=release -e PROFILE=clean -e CASE=HUM-001 -e JUDGE_BACKEND=ollama -e JUDGE_MODEL=qwen2.5:7b -e OLLAMA_URL=http://host.docker.internal:11999 eval` | `evals/healer/red_builds/B10/run-20261213T094133Z.json` | так | `a268b2ba9409` |
 
-`set_hash` B2–B6 різні між собою, бо кожен прогін фільтрує свій `CASE`; у B5 до того ж змінено сам кейс.
+Дві спроби середовища для B10 червоного звіту не дали і в набір не ввійшли: зупинений стенд — контур падає до старту («stand did not become ready in 60s»), звіту немає; стенд без `CLOCK_OVERRIDE` — 3 / 3 зелені (`ci-artifacts/b10-clock-green/`, не комітиться).
+
+`set_hash` B2–B6 і B8–B10 різні між собою, бо кожен прогін фільтрує свій `CASE` (B10 — ще й `GATE=release`); у B5 і B9 до того ж змінено сам кейс. B1 і B7 — повні daily-прогони CI (`473130ffc685`).
 
 | Перевірка | Результат |
 | --- | --- |
 | Прапорець `DEFECTS` знімається автоматично після кроку | так — `DEFECTS` задано лише в команді прогону (`-e DEFECTS=…`); після B2–B4 `/health`: `"active_defects":[]` |
 | Тимчасові зміни кейсу `RET-107` відкочено після зняття B5 | так — гілку `lab14-stale` видалено без мерджу; на `main` `RET-107` знову `"120"` (`grep -c` → 1) |
+| Тимчасові зміни кейсу `RET-105` відкочено після зняття B9 | так — гілку `lab14-stale2` видалено без мерджу; на `main` `RET-105` знову `"0.35"` (`grep -c` → 1) |
+| Стенд після B10-спроб у вихідному стані | так — `CLOCK_OVERRIDE` повернуто (`doctor`: `clock override [OK] 2026-09-15T10:00:00Z`); хибний `OLLAMA_URL` задавався лише в команді |
 | Ключ повернуто в `.env` стенду | так — `grep -c '^ANTHROPIC_API_KEY=sk-ant-'` → 1, стенд перезапущено, `/health`: `"provider":"anthropic"` |
 
 ---
@@ -47,15 +54,19 @@
 | B4 | `real_defect` | `LIM-003`: інструмент `monthly_remaining_eur = 95086.0`; `limits.status('tier3', …)` → місячний 964666.0, а 95086.0 — денний залишок | `fix_system` | 2026-12-09 |
 | B5 | `stale_case` | `RET-107`: агент «120 days», кейс чекає «90»; корпус `disputes.md`: `fraud_card_not_present \| 120` | `fix_case` | 2026-12-09 |
 | B6 | `environment` | `DIS-006`: `POST /chat → 500`, 0 викликів агента, 0 токенів, 0.8 с — кейс не перевірявся | `rerun` | 2026-12-09 |
-| B7… | <…> | <…> | <…> | <…> |
+| B7 | `flaky` | `FX-002-S`: інструмент `spread_pct 0.9`, у відповіді «0.90%» і правильна сума 3,231.52; кейс шукає підрядок «0.9%»; той самий код у спробі 3 зелений | `move_layer` | 2026-12-13 |
+| B8 | `real_defect` | `FX-002` / `FX-004`: інструмент `final_amount` 3233.48 / 2164.13; `fx.quote(…, partial_allowance=False)` → 3231.52 / 2154.35; з `partial_allowance=True` — рівно 3233.48 / 2164.13 | `fix_system` | 2026-12-13 |
+| B9 | `stale_case` | `RET-105`: агент «EUR 0.35», кейс чекає «0.20»; корпус `tariffs.md`: `SEPA \| EUR 0.35 \| 0%` | `fix_case` | 2026-12-13 |
+| B10 | `environment` | `HUM-001`: агент відповів (5 прогонів), суддя — ERR «ollama unreachable … Network is unreachable»; кейс не оцінено | `rerun` | 2026-12-13 |
 
-**Формат рядка `evals/healer/red_builds.jsonl`** — як у шаблоні; файл містить 6 рядків (B1–B6).
+**Формат рядка `evals/healer/red_builds.jsonl`** — як у шаблоні; файл містить 10 рядків: B1–B6 (лабораторна, 2026-12-09, не змінювались) і B7–B10 (ДЗ, 2026-12-13, дописано в кінець).
 
 | Перевірка | Посилання / результат |
 | --- | --- |
 | Коміт із `red_builds.jsonl` (раніше за перший коміт у `evals/healer/proposals/`) | [`4b29a20`](https://github.com/oleksandrPrykhod/paypilot-homework13-prykhodchenko/commit/4b29a20) — 2026-12-09, до кроку 4; `proposals/` на цей момент не існує |
-| Кількість білдів у наборі | 6 (лабораторна) |
-| Розподіл міток | `environment` 1 · `real_defect` 4 · `stale_case` 1 · `flaky` 0 |
+| Коміт із B7–B10 (раніше за другий прогін healer'а) | <посилання на коміт> |
+| Кількість білдів у наборі | 10 (лабораторна 6 + ДЗ 4) |
+| Розподіл міток | `environment` 2 · `real_defect` 5 · `stale_case` 2 · `flaky` 1 |
 
 ---
 
